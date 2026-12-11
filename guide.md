@@ -36,6 +36,28 @@ Before you pick:
   Claude Code or Cursor. It won't work here.
 - To use another model, pass `--model`. If your plan doesn't offer it, the script lists the models it does offer.
 
+### Example: pay-as-you-go key
+
+From your repo checkout, load the key into a variable without it showing on screen or landing in your
+shell history, then run the script:
+
+```bash
+read -rsp "Qwen Cloud key: " QWEN_KEY && export QWEN_KEY && echo
+bash path/to/setup.sh --key-env QWEN_KEY --dry-run   # check the plan first
+bash path/to/setup.sh --key-env QWEN_KEY             # then do it
+unset QWEN_KEY
+```
+
+The key starts with `sk-` or `sk-ws-`, so the script uses the pay-as-you-go endpoint and model. You should see:
+
+```text
+== Checking the key and model qwen3.8-flash against https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+key and model OK
+```
+
+To use a stronger or different model, add `--model`, for example `--model qwen3.8-max`.
+If you'd rather not use a variable, run `bash path/to/setup.sh` alone and paste the key at the hidden prompt.
+
 ## Set it up
 
 1. Get the two files next to this guide, `setup.sh` and `ocr-review.yml`, and keep them in the same folder.

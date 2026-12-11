@@ -36,6 +36,28 @@ Before you pick:
   Claude Code or Cursor. It won't work here.
 - To use another model, pass `--model`. If your plan doesn't offer it, the script lists the models it does offer.
 
+### Example: Token Plan key
+
+From your repo checkout, load the key into a variable without it showing on screen or landing in your
+shell history, then run the script:
+
+```bash
+read -rsp "Qwen Cloud key: " QWEN_KEY && export QWEN_KEY && echo
+bash path/to/setup.sh --key-env QWEN_KEY --dry-run   # check the plan first
+bash path/to/setup.sh --key-env QWEN_KEY             # then do it
+unset QWEN_KEY
+```
+
+The key starts with `sk-sp-`, so the script uses the Token Plan endpoint and model. You should see:
+
+```text
+== Checking the key and model deepseek-v4.1-flash against https://token-plan.maas.qwencloudapi.com/compatible-mode/v1
+key and model OK
+```
+
+To use another model from your plan, add `--model`, for example `--model qwen3.8-flash`.
+If you see "key rejected" instead, check it's a Token Plan key and not a Coding Plan key. Both start with `sk-sp-`.
+
 ### Example: pay-as-you-go key
 
 From your repo checkout, load the key into a variable without it showing on screen or landing in your

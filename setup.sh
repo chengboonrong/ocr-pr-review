@@ -10,8 +10,9 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # setup.sh and ocr-review.yml live side by side
-URL="https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"   # Qwen Cloud Token Plan (sk-sp-... keys)
-MODEL="deepseek-v4.1-flash"
+TOKEN_PLAN_URL="https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"   # Qwen Cloud Token Plan (sk-sp-... keys)
+PAYG_URL="https://dashscope-intl.aliyuncs.com/compatible-mode/v1"              # Qwen Cloud pay-as-you-go (sk-... keys)
+URL="" MODEL=""   # picked from the key unless --url / --model are given
 RUNNER="hosted" REPO="" DIR="$PWD" KEY_ENV="" DRY=0
 
 while [ $# -gt 0 ]; do
@@ -41,7 +42,7 @@ cd "$(git rev-parse --show-toplevel)"
 DEFAULT=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
 [ "$(gh api "repos/$REPO" --jq .permissions.admin)" = true ] || die "you need admin on $REPO to set secrets"
 NAME="${REPO#*/}"
-say "Repo $REPO (default branch $DEFAULT), runner: $RUNNER, model: $MODEL"
+say "Repo $REPO (default branch $DEFAULT), runner: $RUNNER"
 
 # --- the one input: the key -------------------------------------------------------------------
 KEY=""
@@ -51,8 +52,12 @@ elif [ -t 0 ]; then read -rsp "LLM API key (input hidden): " KEY; echo
 else die "no key: run this in a terminal to be prompted, or pass --key-env VAR / set OCR_LLM_KEY"; fi
 [ -n "$KEY" ] || die "empty key"
 
+# Qwen Cloud: a Token Plan key (sk-sp-) and a pay-as-you-go key (sk- / sk-ws-) each work only on their own endpoint.
+if [ -z "$URL" ]; then case "$KEY" in sk-sp-*) URL="$TOKEN_PLAN_URL" ;; *) URL="$PAYG_URL" ;; esac; fi
+if [ -z "$MODEL" ]; then case "$URL" in "$PAYG_URL") MODEL="qwen3.8-flash" ;; *) MODEL="deepseek-v4.1-flash" ;; esac; fi
+
 # --- check the key and model before touching the repo -----------------------------------------
-say "Checking the key against $URL"
+say "Checking the key and model $MODEL against $URL"
 auth() { printf 'Authorization: Bearer %s' "$KEY"; }
 MODELS=$(auth | curl -sS -m 30 -H @- "$URL/models" || true)
 python3 -c '
@@ -60,7 +65,7 @@ import sys, json
 model = sys.argv[1]
 try: d = json.loads(sys.stdin.read())
 except Exception: sys.exit("the endpoint did not answer /models with JSON: wrong --url?")
-if "data" not in d: sys.exit("key rejected: %s (a Qwen Cloud Token Plan key starts with sk-sp-; other providers need --url)" % str(d)[:200])
+if "data" not in d: sys.exit("key rejected: %s (Qwen Cloud Coding Plan keys only work inside coding tools, not CI; other providers need --url)" % str(d)[:200])
 ids = [m["id"] for m in d["data"]]
 if model not in ids: sys.exit("model %s not offered here. Available: %s" % (model, ", ".join(ids)))
 ' "$MODEL" <<<"$MODELS" || exit 1

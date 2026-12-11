@@ -10,9 +10,31 @@ Setup is one script. The only thing it asks for is your LLM API key.
 
 - A clean local checkout of the GitHub repo, and admin rights on it.
 - [`gh`](https://cli.github.com), signed in (`gh auth login`), plus `git`, `curl` and `python3`.
-- An API key for an OpenAI-compatible LLM provider. By default the script uses a
-  [Qwen Cloud](https://qwencloud.com) Token Plan key (starts with `sk-sp-`) and the model
-  `deepseek-v4.1-flash`.
+- An API key for an OpenAI-compatible LLM provider. The script is set up for [Qwen Cloud](https://qwencloud.com);
+  see [Which Qwen Cloud key](#which-qwen-cloud-key) below.
+
+## Which Qwen Cloud key
+
+Qwen Cloud sells model access in two ways that suit this setup. Each key only works on its own endpoint.
+The script reads the key's prefix and picks the endpoint and model for you.
+
+| | Token Plan (subscription) | Pay-as-you-go |
+|---|---|---|
+| Key starts with | `sk-sp-` | `sk-` or `sk-ws-` |
+| Cost | flat monthly fee for a pool of Credits. Individual plans run from about $6–8 a month (Lite, 2,500 Credits per 7 days) up to Pro | billed per token for what you use |
+| When the quota runs out | reviews fail until the quota resets or you add a Credit Pack | reviews keep running and you keep paying |
+| Model the script uses | `deepseek-v4.1-flash` | `qwen3.8-flash` |
+| Get it | console → Token Plan, [usage](https://home.qwencloud.com/analytics/token-plan/individual) | console → API keys, [billing](https://home.qwencloud.com/billing/pay-as-you-go) |
+| Good for | a known monthly bill, with a cap you can't go past | occasional reviews, or CI use you'd rather not run on a plan |
+
+Before you pick:
+- One review can use a lot of tokens. A 174-line change used about 680k tokens even at low effort.
+  Watch your usage for the first few PRs before you choose a Token Plan tier.
+- Qwen Cloud describes Token Plan as being for interactive use in AI coding and agent tools.
+  Check the plan's terms allow automated CI reviews. If you're unsure, use pay-as-you-go.
+- A **Coding Plan** key also starts with `sk-sp-`, but it only works inside coding tools such as
+  Claude Code or Cursor. It won't work here.
+- To use another model, pass `--model`. If your plan doesn't offer it, the script lists the models it does offer.
 
 ## Set it up
 
@@ -56,8 +78,8 @@ Don't paste the key into the chat.
 | Option | Default | What it does |
 |--------|---------|--------------|
 | `--runner hosted\|self-hosted` | `hosted` | where reviews run (see step 2) |
-| `--url URL` | Qwen Cloud Token Plan endpoint | any OpenAI-compatible base URL, for another provider or region |
-| `--model NAME` | `deepseek-v4.1-flash` | must be offered by the provider; if it isn't, the script lists the ones that are |
+| `--url URL` | picked from the key: Token Plan or pay-as-you-go endpoint | any OpenAI-compatible base URL, for another provider or region |
+| `--model NAME` | `deepseek-v4.1-flash` (Token Plan) or `qwen3.8-flash` (pay-as-you-go) | must be offered by the provider; if it isn't, the script lists the ones that are |
 | `--key-env VAR` | hidden prompt | read the key from this environment variable |
 | `--repo owner/name`, `--dir path` | the current checkout | set up a different repo or folder |
 | `--dry-run` | off | show the plan without changing anything |
@@ -79,7 +101,8 @@ Don't paste the key into the chat.
 | The job fails within seconds: "recent account payments have failed or your spending limit needs to be increased" | private repo, and GitHub's runners are blocked on billing | fix billing in GitHub and re-run the job, or run the script again with `--runner self-hosted` and merge the PR it opens |
 | Nothing runs on PRs | the setup PR isn't merged yet | merge it |
 | Nothing runs in a public repo | since 2 December 2026, GitHub blocks this trigger (`pull_request_target`) by default in public repos | Settings → Actions → Policies: allow `pull_request_target` and `issue_comment` for `ocr-review.yml` |
-| "key rejected" | wrong key, or a key used with the wrong endpoint (Qwen Cloud Token Plan keys only work on the default `--url`) | check the key, or pass the right `--url` |
+| "key rejected" | wrong key, a Coding Plan key, or a `--url` that doesn't match the key type | check the key. With a Qwen Cloud key, leave out `--url` so the script picks the endpoint |
+| Reviews start failing partway through the month | the Token Plan quota is used up | wait for it to reset, add a Credit Pack, or move to a pay-as-you-go key by running the script again |
 | Your local `ocr` settings got replaced by CI values | a self-hosted runner set up some other way shares your home folder | add `HOME=<runner folder>/_home` to the runner's `.env` file and restart the runner |
 | Jobs wait forever on a self-hosted runner | the machine is off or asleep | wake it; queued jobs then start |
 
